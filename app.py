@@ -1,4 +1,7 @@
 from flask import Flask, render_template, request, session, redirect
+from database import consultar_tarefas
+
+
 
 app = Flask(__name__)
 app.secret_key = "lucas"
@@ -13,7 +16,8 @@ def home():
         return redirect("/login")
 
     # Usuário logado
-    return render_template("index.html")
+    tarefas = consultar_tarefas()
+    return render_template("index.html", tarefas =tarefas)
 
 # -----------------------------------------
 # Rota de Login
