@@ -1,0 +1,29 @@
+{# Usa o modelo base.html (cabeçalho, cores e estilo do site) #}
+{% extends "base.html" %}
+
+{# Começo do conteúdo desta página #}
+{% block content %}
+
+{# Formulário que envia o pedido de exclusão da tarefa.
+   action = para onde os dados vão (rota /excluir + número da tarefa)
+   method="post" = envia os dados de forma "escondida", sem aparecer na URL #}
+<form action="/excluir/{{ tarefa.idtarefa }}" method="post"
+class="max-w-sm mx-auto mt-10 bg-white rounded-xl shadow p-6 space-y-4">
+
+  {# Título da caixa #}
+  <h2 class="text-xl font-bold">Excluir esta tarefa?</h2>
+
+  {# Mostra o nome da tarefa que vai ser excluída #}
+  <p>{{ tarefa.nome_tarefa }}</p>
+
+  {# Botão vermelho: ao clicar, envia o formulário e a tarefa é apagada #}
+  <button type="submit"
+  class="w-full bg-red-600 text-white rounded-lg p-3">Sim, excluir</button>
+
+  {# Link para voltar à página inicial SEM apagar nada #}
+  <a href="/" class="block text-center underline">Cancelar</a>
+
+</form>
+
+{# Fim do conteúdo desta página #}
+{% endblock %}

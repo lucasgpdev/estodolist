@@ -1,63 +1,75 @@
-{% extends "base.html" %}
+{# Usa o modelo base.html (cabeçalho, cores e estilo do site) #}
+{% extends 'base.html' %}
+
+{# Texto que aparece na aba do navegador #}
 {% block title %}Tarefa | EsToDoList{% endblock %}
-{%  block content %}
+
+{# Começo do conteúdo desta página #}
+{% block content %}
     <main class="max-w-xl mx-auto px-4 py-8">
-        <form action="/adicionar" method="post"
-                class="bg-white rounded-xl shadow p-6 space-y-4">
+
+        {# Formulário de nova tarefa: envia os dados para a rota /adicionar do app.py #}
+        <form action="/adicionar" method="post" class="bg-white rounded-xl shadow p-6 space-y-4">
             <h2 class="text-xl font-bold">Nova tarefa</h2>
+
+            {# Se tiver erro de validação, mostra a caixa vermelha com cada erro em uma linha #}
             {% if erros %}
                 <ul class="bg-red-100 text-red-700 rounded-lg px-4 py-3 space-y-1">
                     {% for erro in erros %}
                         <li>{{ erro }}</li>
-                    {%  endfor %}
+                    {% endfor %}
                 </ul>
             {% endif %}
 
-            <label for="Nome_tarefa" class="block font-medium">Nome</label>
-            <input type="text" id="Nome_tarefa" name="Nome_tarefa"
-                value="{{ dados.Nome_tarefa }}" required
+            {# Campo NOME da tarefa.
+               name = nome que o app.py usa para ler o campo
+               value = mantém o que foi digitado se o formulário voltar com erro #}
+            <label for="nome_tarefa" class="block font-medium">Nome</label>
+            <input type="text" id="nome_tarefa" name="nome_tarefa" value="{{ dados.nome_tarefa }}" required
                 class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-400">
-            <label for="Descricao" class="block font-medium">Descricao</label>
-            <textarea id="Descricao" name="Descricao" rows="3"
-                class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-400">{{ dados.Descricao or ""}}</textarea>
 
+            {# Campo DESCRIÇÃO (opcional). O texto digitado fica entre as tags do textarea #}
+            <label for="descricao" class="block font-medium">Descrição</label>
+            <textarea id="descricao" name="descricao" rows="3"
+                class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-400">{{ dados.descricao or "" }}</textarea>
+
+            {# Campo CATEGORIA: cria uma opção para cada categoria da lista do app.py.
+               selected = deixa marcada a opção que o usuário tinha escolhido #}
             <label for="categoria" class="block font-medium">Categoria</label>
+            <select id="categoria" name="categoria" required class="w-full border rounded-lg p-3 bg-white">
+                {% for c in categorias %}
+                    <option value="{{ c }}" {% if dados.categoria == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
 
-<select id="categoria" name="categoria" required
-    class="w-full border rounded-lg p-3 bg-white">
-    {% for c in categorias %}
-        <option value="{{ c }}"
-            {% if dados.categoria == c %}selected{% endif %}>
-            {{ c }}
-        </option>
-    {% endfor %}
-</select>
-<label for="data_prazo" class="block font-medium">Prazo</label>
-<input type="date" id="data_prazo " name="data_prazo"
-    value="{{dados.data_prazo }}" required
-    class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-400">
+            {# Campo PRAZO: type="date" mostra um calendário para escolher a data #}
+            <label for="data_prazo" class="block font-medium">Prazo</label>
+            <input type="date" id="data_prazo" name="data_prazo" value="{{ dados.data_prazo }}" required
+                class="w-full border rounded-lg p-3 focus:ring-2 focus:ring-indigo-400">
 
+            {# Campo PRIORIDADE: o value (ALTA, MEDIA, BAIXA) é o que vai para o banco;
+               o texto (Alta, Média, Baixa) é o que aparece na tela #}
+            <label for="prioridade" class="block font-medium">Prioridade</label>
+            <select id="prioridade" name="prioridade" required class="w-full border rounded-lg p-3 bg-white">
+                <option value="ALTA" {% if dados.prioridade == "ALTA" %}selected{% endif %}>Alta</option>
+                <option value="MEDIA" {% if dados.prioridade == "MEDIA" %}selected{% endif %}>Média</option>
+                <option value="BAIXA" {% if dados.prioridade == "BAIXA" %}selected{% endif %}>Baixa</option>
+            </select>
 
-<label for="prioridade" class="block font-medium">Prioridade</label>
-<select id="prioridade" name="prioridade" required
-    class="w-full border rounded-lg p-3 bg-white">
-    <option value="ALTA"
-        {% if dados.prioridade == "ALTA" %}selected{% endif %}>Alta</option>
-    <option value="MEDIA"
-        {% if dados.prioridade == "MEDIA" %}selected{% endif %}>Média</option>
-    <option value="BAIXA"
-        {% if dados.prioridade == "BAIXA" %}selected{% endif %}>Baixa</option>
-</select>
+            {# Botões lado a lado #}
+            <div class="flex gap-2">
+                {# Salvar: envia o formulário para o app.py #}
+                <button type="submit" class="flex-1 bg-indigo-600 text-white rounded-lg p-3 font-semibold">
+                    Salvar
+                </button>
+                {# Cancelar: volta para a lista sem salvar nada #}
+                <a href="/" class="flex-1 text-center rounded-lg p-3 bg-slate-200">
+                    Cancelar
+                </a>
+            </div>
 
-<div class="flex gap-2">
-    <button type="submit"
-    class="flex-1 bg-indigo-600 text-white rounded-lg p-3 font-semibold">Salvar
-</button>
-<a href="/"class="flex-1 text-center rounded-lg p-3 bg-slate-200">
-Cancelar
-</a>
-
-
-</div>
+        </form>
     </main>
+
+{# Fim do conteúdo desta página #}
 {% endblock %}

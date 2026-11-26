@@ -169,3 +169,25 @@ def apagar_tarefa(idtarefa):
     finally:
         cursor.close()
         conexao.close()
+
+def buscar_tarefas(idtarefas):
+    conexao,cursor = conectar()
+    if conexao is None:
+        return None
+    try:
+        sql = """
+        SELECT idTarefa AS idtarefa, dataPrazo AS data_prazo,
+        nomeTarefa AS nome_tarefa, status, descricao,
+        categoria, prioridade
+        FROM tarefa WHERE idTarefa = %s
+        """
+        # Passo 2: continue a função aqui'
+        cursor.execute(sql,(idtarefas,))
+        return cursor.fetchone() # um dicionario, ou none se nao existir
+    except Error as erro:
+        print(f"ERRO! falha ao buscar a tarefa: {erro}")
+        return None
+    finally:
+        cursor.close()
+        conexao.close()
+        
