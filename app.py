@@ -98,7 +98,7 @@ def index():
 @app.route("/adicionar", methods=["GET", "POST"])  # Formulário de nova tarefa
 def adicionar():
     # Só entra quem está logado
-    if "login" not in session:
+    if "logado" not in session:
         return redirect("/login")
 
     # GET: mostra o formulário vazio
