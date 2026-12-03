@@ -1,7 +1,7 @@
 # ---------------- Importações ----------------
 from datetime import date  # Para validar a data de prazo
 from flask import Flask, render_template, request, session, redirect, flash
-from database import (consultar_tarefas, inserir_tarefa, buscar_tarefas, concluir_tarefa, apagar_tarefa)
+from database import (consultar_tarefas, inserir_tarefa, buscar_tarefas,concluir_tarefa, alterar_tarefa, apagar_tarefa, reabrir_tarefa)
 
 # ---------------- Configuração do Flask ----------------
 app = Flask(__name__)
@@ -22,7 +22,8 @@ PRIORIDADES = ("ALTA", "MEDIA", "BAIXA")
 #  Funções auxiliares
 # ============================================================
 
-def validar_tarefa(nome, descricao, categoria, prazo, prioridade):
+def validar_tarefa(nome, descricao, categoria, prazo, prioridade,
+                    prazo_atual=None):
     """Confere os campos do formulário.
     Retorna uma LISTA de mensagens de erro (lista vazia = tudo certo)."""
     erros = []
@@ -42,7 +43,7 @@ def validar_tarefa(nome, descricao, categoria, prazo, prioridade):
     # Prazo: precisa ser uma data válida e não pode estar no passado
     try:
         data = date.fromisoformat(prazo)  # O input type="date" envia no formato AAAA-MM-DD
-        if data < date.today():
+        if data < date.today() and prazo != prazo_atual:
             erros.append("Prazo: a data não pode estar no passado.")
     except ValueError:  # Campo vazio ou data em formato errado
         erros.append("Prazo: informe uma data válida.")
@@ -61,7 +62,7 @@ def validar_tarefa(nome, descricao, categoria, prazo, prioridade):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     # Se já está logado, não precisa ver o login de novo
-    if "login" in session:
+    if "logado" in session:
         return redirect("/")
 
     # GET: só mostra a página de login
@@ -74,18 +75,11 @@ def login():
 
     # Confere se os dados batem com os do ADMIN
     if email == ADMIN_EMAIL and senha == ADMIN_SENHA:
-        session["login"] = True  # Cria a sessão "login"
+        session["logado"] = True  # Cria a sessão "login"
         return redirect("/")     # Manda para a página inicial
 
     # Dados errados: volta para o login com mensagem de erro
     return render_template("login.html", msgerro="E-mail ou senha incorretos.")
-
-
-@app.route("/logout")
-def logout():
-    session.clear()  # Apaga todos os dados da sessão (desloga)
-    return redirect("/login")
-
 
 # ============================================================
 #  Rotas de tarefas
@@ -94,7 +88,7 @@ def logout():
 @app.route("/")  # Página inicial - lista de tarefas
 def index():
     # Só entra quem está logado
-    if "login" not in session:
+    if "logado" not in session:
         return redirect("/login")
 
     tarefas = consultar_tarefas()  # Busca todas as tarefas no banco
@@ -134,6 +128,19 @@ def adicionar():
 
     return redirect("/")
 
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("Você saiu do sistema.")
+    return redirect("/login")
+
+# Passo 3: proteger as rotas aqui
+@app.before_request
+def proteger_rotas():
+    publicas = ("login", "static")
+    if request.endpoint not in publicas and not session.get("logado"):
+        return redirect("/login")
+
 
 @app.route("/concluir/<int:idtarefa>", methods=["POST"])  # Marca uma tarefa como concluída
 def concluir(idtarefa):
@@ -144,7 +151,7 @@ def concluir(idtarefa):
     tarefa = buscar_tarefas(idtarefa)
 
     # Se a tarefa não existe ou já foi concluída, não há o que fazer
-    if tarefa is None or tarefa["status"] == "concluida":
+    if tarefa is None or tarefa["status"] == "Concluída":
         flash("Não há o que concluir nessa tarefa.")
     # Tenta concluir no banco (a função retorna True se deu certo)
     elif concluir_tarefa(idtarefa):
@@ -178,6 +185,61 @@ def excluir(idtarefa):
     flash("Tarefa excluída.")
     return redirect("/")  # Volta para a lista de tarefas
 
+@app.route("/editar/<int:idtarefa>", methods=["GET", "POST"])  # Edita uma tarefa
+def editar(idtarefa):
+    # Só entra quem está logado
+    if "login" not in session:
+        return redirect("/login")
+
+    tarefa = buscar_tarefas(idtarefa)
+    if tarefa is None:
+        flash("Tarefa não encontrada.")
+        return redirect("/")
+
+    # GET: mostra o formulário preenchido
+    if request.method == "GET":
+        return render_template("formulario.html", categorias=CATEGORIAS,
+                               dados=tarefa, erros=[])
+
+    # POST: nome ou prazo vazio mantém o valor atual
+    nome_tarefa = request.form.get("nome_tarefa", "").strip()
+    nome_tarefa = nome_tarefa or tarefa["nome_tarefa"]
+    descricao = request.form.get("descricao", "").strip()
+    categoria = request.form.get("categoria", "").strip()
+    prazo_atual = tarefa["data_prazo"].isoformat()
+    data_prazo = request.form.get("data_prazo", "") or prazo_atual
+    prioridade = request.form.get("prioridade", "")
+
+    # Passo 6: validar os campos
+    erros = validar_tarefa(nome_tarefa, descricao, categoria,
+                           data_prazo, prioridade, prazo_atual)
+    if erros:
+        return render_template("formulario.html", categorias=CATEGORIAS,
+                               dados=request.form, erros=erros)
+
+    # Passo 7: gravar no banco
+    if alterar_tarefa(idtarefa, nome_tarefa, descricao, categoria,
+                      data_prazo, prioridade):
+        flash("Tarefa atualizada.")
+    else:
+        flash("Não foi possível atualizar a tarefa.")
+
+    return redirect("/")
+
+@app.route("/reabrir/<int:idtarefa>", methods=["POST"])  # Exclui uma tarefa (com confirmação)
+def reabrir(idtarefa):
+    # <int:idtarefa> pega o número que vem na URL (ex.: /excluir/4 -> idtarefa = 4)
+
+    # Busca a tarefa no banco pelo id
+    tarefa = reabrir_tarefa(idtarefa)
+
+    # Se a tarefa não existe, avisa e volta para a lista
+    if tarefa is None:
+        flash("Tarefa não encontrada.")
+        return redirect("/")
+
+    flash("Tarefa reaberta.")
+    return redirect("/")  # Volta para a lista de tarefas
 
 # ============================================================
 #  Tratamento de erros
@@ -195,5 +257,5 @@ def not_found(erro):
 # servidor roda, então o que vier depois dele não é carregado.
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
-    # Para acessar de outro computador da rede: app.run(host="0.0.0.0", debug=True, port=5000)
-    
+    # Para acessar de outro computador da rede (com debug desligado):
+    # app.run(host="0.0.0.0", port=5000)

@@ -190,4 +190,28 @@ def buscar_tarefas(idtarefas):
     finally:
         cursor.close()
         conexao.close()
-        
+
+# ------------------------------------------------------
+# Essa função reabre a tarefa (volta o status para Pendente)
+def reabrir_tarefa(idtarefa):
+
+    conexao, cursor = conectar()
+
+    if conexao is None:
+        return False
+
+    try:
+        sql = "UPDATE tarefa SET status = 'Pendente' WHERE idTarefa = %s"
+        cursor.execute(sql, (idtarefa,))
+
+        conexao.commit()  # Confirma a alteração nos dados
+
+        return cursor.rowcount > 0  # True se alguma linha foi alterada
+
+    except Error as erro:
+        print(f"ERRO! Falha ao reabrir a tarefa: {erro}")
+        conexao.rollback()  # Desfaz se der erro
+        return False
+    finally:
+        cursor.close()
+        conexao.close()

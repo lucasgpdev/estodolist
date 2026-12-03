@@ -9,8 +9,17 @@
     <main class="max-w-xl mx-auto px-4 py-8">
 
         {# Formulário de nova tarefa: envia os dados para a rota /adicionar do app.py #}
-        <form action="/adicionar" method="post" class="bg-white rounded-xl shadow p-6 space-y-4">
-            <h2 class="text-xl font-bold">Nova tarefa</h2>
+    <form method="post"
+        class="bg-white rounded-xl shadow p-6 space-y-4">
+    <h2 class="text-x1 font-bold">
+        {% if "editar" in request.path %}
+            Editar tarefa
+        {% else %}
+            Nova tarefa
+        {% endif %}
+
+    </h2>
+            
 
             {# Se tiver erro de validação, mostra a caixa vermelha com cada erro em uma linha #}
             {% if erros %}
