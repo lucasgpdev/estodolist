@@ -1,7 +1,8 @@
 # ---------------- Importações ----------------
 from datetime import date  # Para validar a data de prazo
 from flask import Flask, render_template, request, session, redirect, flash
-from database import (consultar_tarefas, inserir_tarefa, buscar_tarefas,concluir_tarefa, alterar_tarefa, apagar_tarefa, reabrir_tarefa)
+from database import (consultar_tarefas, inserir_tarefa, buscar_tarefas, concluir_tarefa,
+                      alterar_tarefa, apagar_tarefa, reabrir_tarefa)
 
 # ---------------- Configuração do Flask ----------------
 app = Flask(__name__)
@@ -23,7 +24,7 @@ PRIORIDADES = ("ALTA", "MEDIA", "BAIXA")
 # ============================================================
 
 def validar_tarefa(nome, descricao, categoria, prazo, prioridade,
-                    prazo_atual=None):
+                   prazo_atual=None):
     """Confere os campos do formulário.
     Retorna uma LISTA de mensagens de erro (lista vazia = tudo certo)."""
     erros = []
@@ -56,6 +57,18 @@ def validar_tarefa(nome, descricao, categoria, prazo, prioridade,
 
 
 # ============================================================
+#  Proteção das rotas
+# ============================================================
+
+@app.before_request
+def proteger_rotas():
+    # Rotas que podem ser acessadas sem login
+    publicas = ("login", "static")
+    if request.endpoint not in publicas and not session.get("logado"):
+        return redirect("/login")
+
+
+# ============================================================
 #  Rotas de acesso (login / logout)
 # ============================================================
 
@@ -75,11 +88,19 @@ def login():
 
     # Confere se os dados batem com os do ADMIN
     if email == ADMIN_EMAIL and senha == ADMIN_SENHA:
-        session["logado"] = True  # Cria a sessão "login"
-        return redirect("/")     # Manda para a página inicial
+        session["logado"] = True  # Cria a sessão "logado"
+        return redirect("/")      # Manda para a página inicial
 
     # Dados errados: volta para o login com mensagem de erro
     return render_template("login.html", msgerro="E-mail ou senha incorretos.")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("Você saiu do sistema.")
+    return redirect("/login")
+
 
 # ============================================================
 #  Rotas de tarefas
@@ -87,20 +108,12 @@ def login():
 
 @app.route("/")  # Página inicial - lista de tarefas
 def index():
-    # Só entra quem está logado
-    if "logado" not in session:
-        return redirect("/login")
-
     tarefas = consultar_tarefas()  # Busca todas as tarefas no banco
     return render_template("index.html", tarefas=tarefas)
 
 
 @app.route("/adicionar", methods=["GET", "POST"])  # Formulário de nova tarefa
 def adicionar():
-    # Só entra quem está logado
-    if "logado" not in session:
-        return redirect("/login")
-
     # GET: mostra o formulário vazio
     if request.method == "GET":
         return render_template("formulario.html", categorias=CATEGORIAS, dados={}, erros=[])
@@ -128,69 +141,9 @@ def adicionar():
 
     return redirect("/")
 
-@app.route("/logout")
-def logout():
-    session.clear()
-    flash("Você saiu do sistema.")
-    return redirect("/login")
-
-# Passo 3: proteger as rotas aqui
-@app.before_request
-def proteger_rotas():
-    publicas = ("login", "static")
-    if request.endpoint not in publicas and not session.get("logado"):
-        return redirect("/login")
-
-
-@app.route("/concluir/<int:idtarefa>", methods=["POST"])  # Marca uma tarefa como concluída
-def concluir(idtarefa):
-    # <int:idtarefa> pega o número que vem na URL (ex.: /concluir/4 -> idtarefa = 4)
-    # Só aceita POST: o botão "Concluir" fica dentro de um <form method="post">
-
-    # Busca a tarefa no banco pelo id
-    tarefa = buscar_tarefas(idtarefa)
-
-    # Se a tarefa não existe ou já foi concluída, não há o que fazer
-    if tarefa is None or tarefa["status"] == "Concluída":
-        flash("Não há o que concluir nessa tarefa.")
-    # Tenta concluir no banco (a função retorna True se deu certo)
-    elif concluir_tarefa(idtarefa):
-        flash("Tarefa concluída. Bom trabalho!")
-    # Deu erro no banco
-    else:
-        flash("Não foi possível concluir a tarefa.")
-
-    # Em todos os casos, volta para a lista de tarefas
-    return redirect("/")
-
-
-@app.route("/excluir/<int:idtarefa>", methods=["GET", "POST"])  # Exclui uma tarefa (com confirmação)
-def excluir(idtarefa):
-    # <int:idtarefa> pega o número que vem na URL (ex.: /excluir/4 -> idtarefa = 4)
-
-    # Busca a tarefa no banco pelo id
-    tarefa = buscar_tarefas(idtarefa)
-
-    # Se a tarefa não existe, avisa e volta para a lista
-    if tarefa is None:
-        flash("Tarefa não encontrada.")
-        return redirect("/")
-
-    # GET: só mostra a tela "Excluir esta tarefa?" com o nome dela
-    if request.method == "GET":
-        return render_template("confirmar_exclusao.html", tarefa=tarefa)
-
-    # POST: o usuário clicou em "Sim, excluir" -> apaga do banco
-    apagar_tarefa(idtarefa)
-    flash("Tarefa excluída.")
-    return redirect("/")  # Volta para a lista de tarefas
 
 @app.route("/editar/<int:idtarefa>", methods=["GET", "POST"])  # Edita uma tarefa
 def editar(idtarefa):
-    # Só entra quem está logado
-    if "login" not in session:
-        return redirect("/login")
-
     tarefa = buscar_tarefas(idtarefa)
     if tarefa is None:
         flash("Tarefa não encontrada.")
@@ -206,18 +159,18 @@ def editar(idtarefa):
     nome_tarefa = nome_tarefa or tarefa["nome_tarefa"]
     descricao = request.form.get("descricao", "").strip()
     categoria = request.form.get("categoria", "").strip()
-    prazo_atual = tarefa["data_prazo"].isoformat()
+    prazo_atual = tarefa["data_prazo"].isoformat() if tarefa["data_prazo"] else ""
     data_prazo = request.form.get("data_prazo", "") or prazo_atual
     prioridade = request.form.get("prioridade", "")
 
-    # Passo 6: validar os campos
+    # Valida os campos
     erros = validar_tarefa(nome_tarefa, descricao, categoria,
                            data_prazo, prioridade, prazo_atual)
     if erros:
         return render_template("formulario.html", categorias=CATEGORIAS,
                                dados=request.form, erros=erros)
 
-    # Passo 7: gravar no banco
+    # Grava no banco
     if alterar_tarefa(idtarefa, nome_tarefa, descricao, categoria,
                       data_prazo, prioridade):
         flash("Tarefa atualizada.")
@@ -226,20 +179,64 @@ def editar(idtarefa):
 
     return redirect("/")
 
-@app.route("/reabrir/<int:idtarefa>", methods=["POST"])  # Exclui uma tarefa (com confirmação)
-def reabrir(idtarefa):
-    # <int:idtarefa> pega o número que vem na URL (ex.: /excluir/4 -> idtarefa = 4)
 
+@app.route("/concluir/<int:idtarefa>", methods=["POST"])  # Marca uma tarefa como concluída
+def concluir(idtarefa):
     # Busca a tarefa no banco pelo id
-    tarefa = reabrir_tarefa(idtarefa)
+    tarefa = buscar_tarefas(idtarefa)
+
+    # Se a tarefa não existe ou já foi concluída, não há o que fazer
+    if tarefa is None or tarefa["status"] == "Concluída":
+        flash("Não há o que concluir nessa tarefa.")
+    # Tenta concluir no banco (a função retorna True se deu certo)
+    elif concluir_tarefa(idtarefa):
+        flash("Tarefa concluída. Bom trabalho!")
+    # Deu erro no banco
+    else:
+        flash("Não foi possível concluir a tarefa.")
+
+    return redirect("/")
+
+
+@app.route("/reabrir/<int:idtarefa>", methods=["POST"])  # Reabre uma tarefa concluída
+def reabrir(idtarefa):
+    # Busca a tarefa no banco pelo id
+    tarefa = buscar_tarefas(idtarefa)
+
+    # Se a tarefa não existe ou não está concluída, não há o que reabrir
+    if tarefa is None or tarefa["status"] != "Concluída":
+        flash("Não há o que reabrir nessa tarefa.")
+    # Tenta reabrir no banco (a função retorna True se deu certo)
+    elif reabrir_tarefa(idtarefa):
+        flash("Tarefa reaberta.")
+    # Deu erro no banco
+    else:
+        flash("Não foi possível reabrir a tarefa.")
+
+    return redirect("/")
+
+
+@app.route("/excluir/<int:idtarefa>", methods=["GET", "POST"])  # Exclui uma tarefa (com confirmação)
+def excluir(idtarefa):
+    # Busca a tarefa no banco pelo id
+    tarefa = buscar_tarefas(idtarefa)
 
     # Se a tarefa não existe, avisa e volta para a lista
     if tarefa is None:
         flash("Tarefa não encontrada.")
         return redirect("/")
 
-    flash("Tarefa reaberta.")
-    return redirect("/")  # Volta para a lista de tarefas
+    # GET: só mostra a tela "Excluir esta tarefa?" com o nome dela
+    if request.method == "GET":
+        return render_template("confirmar_exclusao.html", tarefa=tarefa)
+
+    # POST: o usuário clicou em "Sim, excluir" -> apaga do banco
+    if apagar_tarefa(idtarefa):
+        flash("Tarefa excluída.")
+    else:
+        flash("Não foi possível excluir a tarefa.")
+    return redirect("/")
+
 
 # ============================================================
 #  Tratamento de erros
@@ -247,7 +244,7 @@ def reabrir(idtarefa):
 
 @app.errorhandler(404)  # Página não encontrada
 def not_found(erro):
-    return render_template("erro404.html"), 404  # 404 = código HTTP correto
+    return render_template("erro404.html"), 404
 
 
 # ============================================================
