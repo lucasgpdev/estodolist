@@ -1,0 +1,11 @@
+# SEGREDOS: NUNCA VÃO PARA O GITHUB
+
+.env
+
+#ARQUIVOS GERADOS
+
+__pychache__/
+
+.venv/
+
+.vercel/

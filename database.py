@@ -1,17 +1,20 @@
-import mysql.connector
-from mysql.connector import Error
+ #---
+
+import os
+import psycopg
+from psycopg import Error
+from psycopg.rows import dict_row
 
 def conectar():
     try:
-        conexao = mysql.connector.connect(
-        host="localhost",     # Endereço
-        user="root",          # Usuário
-        password="senai",     # Senha
-        database="estodolist" # Database criado
-        )
-        cursor =  conexao.cursor(dictionary=True) # Devolve no formato Dict
-        # Retorna duas informações: Conexão e cursor
-        return conexao, cursor
+       conexao = psycopg.connect(
+        os.environ["DATABASE_URL"],
+        row_factory=dict_row,
+        prepare_threshold=None,
+        connect_timeout=10,   
+       )
+       cursor = conexao.cursor()
+       return conexao, cursor
     
     except Error as erro:
         print(f"ERRO! Falha ao se conectar com o banco de dados: {erro}")
